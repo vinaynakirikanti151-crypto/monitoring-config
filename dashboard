@@ -1,128 +1,125 @@
 {
-  "title": "JupyterHub · User Sessions Overview",
-  "uid": "jhub-user-sessions-overview-v2",
-  "schemaVersion": 39,
-  "version": 2,
-  "editable": true,
+  "title": "GCP SG \u2013 JupyterHub user sessions",
+  "uid": "gcp-sg-jhub-sessions-mango-v2",
+  "schemaVersion": 38,
+  "version": 1,
   "tags": [
-    "jupyterhub",
     "gke",
-    "sessions"
+    "jupyterhub",
+    "elasticsearch"
   ],
   "timezone": "browser",
-  "refresh": "10m",
+  "editable": true,
+  "refresh": "5m",
   "time": {
-    "from": "now-30d",
+    "from": "now-7d",
     "to": "now"
   },
   "templating": {
     "list": [
       {
-        "name": "node_prefix",
-        "label": "Node prefix",
-        "type": "textbox",
-        "query": "",
-        "current": {
-          "text": "",
-          "value": ""
-        },
-        "hide": 0
-      },
-      {
         "name": "cluster",
         "label": "Cluster",
+        "query": "{\"find\": \"terms\", \"field\": \"labels.k8s_cluster_name\", \"query\": \"*\", \"size\": 1500}",
+        "definition": "{\"find\": \"terms\", \"field\": \"labels.k8s_cluster_name\", \"query\": \"*\", \"size\": 1500}",
         "type": "query",
-        "datasource": {
-          "type": "elasticsearch",
-          "uid": "mang"
+        "datasource": "mango",
+        "refresh": 2,
+        "options": [],
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
         },
-        "query": "{\"find\":\"terms\",\"field\":\"labels.k8s_cluster_name\",\"query\":\"kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid\",\"size\":5000}",
         "multi": true,
         "includeAll": true,
-        "allValue": "* OR *:*",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        },
-        "refresh": 2,
+        "allValue": "*",
         "sort": 1
       },
       {
         "name": "namespace",
         "label": "Namespace",
+        "query": "{\"find\": \"terms\", \"field\": \"kubernetes.namespace\", \"query\": \"labels.k8s_cluster_name:${cluster:lucene}\", \"size\": 1500}",
+        "definition": "{\"find\": \"terms\", \"field\": \"kubernetes.namespace\", \"query\": \"labels.k8s_cluster_name:${cluster:lucene}\", \"size\": 1500}",
         "type": "query",
-        "datasource": {
-          "type": "elasticsearch",
-          "uid": "mang"
+        "datasource": "mango",
+        "refresh": 2,
+        "options": [],
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
         },
-        "query": "{\"find\":\"terms\",\"field\":\"kubernetes.namespace\",\"query\":\"kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene})\",\"size\":5000}",
         "multi": true,
         "includeAll": true,
         "allValue": "*",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        },
-        "refresh": 2,
         "sort": 1
       },
       {
         "name": "user",
-        "label": "User",
-        "type": "query",
-        "datasource": {
-          "type": "elasticsearch",
-          "uid": "mang"
-        },
-        "query": "{\"find\":\"terms\",\"field\":\"extracted_user_id\",\"query\":\"kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene}\",\"size\":5000}",
-        "multi": true,
-        "includeAll": true,
-        "allValue": "*",
+        "label": "User (* for all)",
+        "type": "textbox",
+        "query": "*",
         "current": {
-          "text": "All",
-          "value": "$__all"
+          "text": "*",
+          "value": "*"
         },
-        "refresh": 2,
-        "sort": 1
+        "options": [
+          {
+            "text": "*",
+            "value": "*",
+            "selected": true
+          }
+        ]
       }
     ]
   },
   "panels": [
     {
       "id": 1,
+      "title": "Servers \u00b7 last 5m",
       "type": "stat",
-      "title": "Users seen · 5 min",
-      "description": "Distinct identifiers reporting in the final five minutes of the selected range.",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
+      "datasource": "mango",
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene} AND @timestamp:[\"${__to:date:iso}||-5m\" TO \"${__to:date:iso}\"]",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun* AND @timestamp:[now-5m TO now]",
           "metrics": [
             {
               "id": "1",
               "type": "cardinality",
-              "settings": {},
-              "field": "extracted_user_id"
+              "field": "kubernetes.pod.uid"
             }
           ],
           "bucketAggs": [],
-          "timeField": "@timestamp"
+          "alias": ""
         }
       ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -131,64 +128,50 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "value",
         "graphMode": "none",
-        "textMode": "value"
+        "colorMode": "value"
       },
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "blue"
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
+      "transformations": []
     },
     {
       "id": 2,
+      "title": "Executors \u00b7 last 5m",
       "type": "stat",
-      "title": "Server pods seen · 5 min",
-      "description": "Distinct identifiers reporting in the final five minutes of the selected range.",
       "gridPos": {
-        "x": 6,
+        "x": 4,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
+      "datasource": "mango",
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene} AND @timestamp:[\"${__to:date:iso}||-5m\" TO \"${__to:date:iso}\"]",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:${user:raw}-*exec-* AND NOT kubernetes.pod.name:jupyter-* AND @timestamp:[now-5m TO now]",
           "metrics": [
             {
               "id": "1",
               "type": "cardinality",
-              "settings": {},
               "field": "kubernetes.pod.uid"
             }
           ],
           "bucketAggs": [],
-          "timeField": "@timestamp"
+          "alias": ""
         }
       ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -197,307 +180,283 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "value",
         "graphMode": "none",
-        "textMode": "value"
+        "colorMode": "value"
       },
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "blue"
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
+      "transformations": []
     },
     {
       "id": 3,
+      "title": "CronJob pods \u00b7 last 5m",
       "type": "stat",
-      "title": "Users at 3 servers",
-      "description": "Distinct pod UIDs per user in the final five minutes. Up to 5,000 users. Restarts may briefly count both pod UIDs.",
       "gridPos": {
-        "x": 12,
+        "x": 8,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
+      "datasource": "mango",
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene} AND @timestamp:[\"${__to:date:iso}||-5m\" TO \"${__to:date:iso}\"]",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}-mlrun-* AND @timestamp:[now-5m TO now]",
           "metrics": [
             {
               "id": "1",
               "type": "cardinality",
-              "settings": {},
               "field": "kubernetes.pod.uid"
             }
           ],
-          "bucketAggs": [
-            {
-              "id": "2",
-              "type": "terms",
-              "field": "extracted_user_id",
-              "settings": {
-                "size": "5000",
-                "order": "asc",
-                "orderBy": "_key",
-                "min_doc_count": "1"
-              }
-            }
-          ],
-          "timeField": "@timestamp"
+          "bucketAggs": [],
+          "alias": ""
         }
       ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "count"
-          ],
-          "fields": "/^Servers$/",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      },
+      "description": "",
       "fieldConfig": {
         "defaults": {
           "decimals": 0,
           "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "green"
-              },
-              {
-                "value": 1,
-                "color": "orange"
-              }
-            ]
-          },
-          "noValue": "0"
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
         },
         "overrides": []
       },
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^Unique Count.*$",
-            "renamePattern": "Servers"
-          }
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         },
-        {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "Servers",
-                "config": {
-                  "id": "equal",
-                  "options": {
-                    "value": 3
-                  }
-                }
-              }
-            ]
-          }
-        }
-      ]
+        "graphMode": "none",
+        "colorMode": "value"
+      },
+      "transformations": []
     },
     {
       "id": 4,
+      "title": "Server pods \u00b7 range",
       "type": "stat",
-      "title": "Users above 3 servers",
-      "description": "Distinct pod UIDs per user in the final five minutes. Up to 5,000 users. Restarts may briefly count both pod UIDs.",
       "gridPos": {
-        "x": 18,
+        "x": 12,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
+      "datasource": "mango",
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene} AND @timestamp:[\"${__to:date:iso}||-5m\" TO \"${__to:date:iso}\"]",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
           "metrics": [
             {
               "id": "1",
               "type": "cardinality",
-              "settings": {},
               "field": "kubernetes.pod.uid"
             }
           ],
-          "bucketAggs": [
-            {
-              "id": "2",
-              "type": "terms",
-              "field": "extracted_user_id",
-              "settings": {
-                "size": "5000",
-                "order": "asc",
-                "orderBy": "_key",
-                "min_doc_count": "1"
-              }
-            }
-          ],
-          "timeField": "@timestamp"
+          "bucketAggs": [],
+          "alias": ""
         }
       ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "count"
-          ],
-          "fields": "/^Servers$/",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      },
+      "description": "",
       "fieldConfig": {
         "defaults": {
           "decimals": 0,
           "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "green"
-              },
-              {
-                "value": 1,
-                "color": "red"
-              }
-            ]
-          },
-          "noValue": "0"
+            "mode": "fixed",
+            "fixedColor": "yellow"
+          }
         },
         "overrides": []
       },
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^Unique Count.*$",
-            "renamePattern": "Servers"
-          }
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         },
-        {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "Servers",
-                "config": {
-                  "id": "greater",
-                  "options": {
-                    "value": 3
-                  }
-                }
-              }
-            ]
-          }
-        }
-      ]
+        "graphMode": "none",
+        "colorMode": "value"
+      },
+      "transformations": []
     },
     {
       "id": 5,
+      "title": "Server names \u00b7 range",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "cardinality",
+              "field": "kubernetes.pod.name"
+            }
+          ],
+          "bucketAggs": [],
+          "alias": ""
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "cyan"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 6,
+      "title": "Clusters \u00b7 range",
+      "type": "stat",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "cardinality",
+              "field": "labels.k8s_cluster_name"
+            }
+          ],
+          "bucketAggs": [],
+          "alias": ""
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 7,
+      "title": "Q1 \u00b7 User activity overview",
       "type": "table",
-      "title": "Current servers",
-      "description": "One row per pod UID seen in the final five minutes (query B joined to query A). First seen and peaks cover the selected period. Duration is the span between observations.",
       "gridPos": {
         "x": 0,
         "y": 4,
         "w": 24,
-        "h": 9
+        "h": 8
       },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
+      "datasource": "mango",
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene}",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
           "metrics": [
             {
               "id": "1",
-              "type": "min",
-              "settings": {},
-              "field": "@timestamp"
-            },
-            {
-              "id": "2",
               "type": "max",
-              "settings": {},
               "field": "@timestamp"
             },
             {
               "id": "3",
-              "type": "max",
-              "settings": {},
-              "field": "kubernetes.pod.cpu.usage.limit.pct"
+              "type": "min",
+              "field": "@timestamp"
             },
             {
               "id": "4",
+              "type": "avg",
+              "field": "k8s.pod.cpu.usage"
+            },
+            {
+              "id": "8",
+              "type": "avg",
+              "field": "k8s.pod.memory.working_set"
+            },
+            {
+              "id": "9",
               "type": "max",
-              "settings": {},
-              "field": "kubernetes.pod.memory.usage.limit.pct"
+              "field": "k8s.container.restarts"
             }
           ],
           "bucketAggs": [
             {
+              "id": "2",
+              "type": "terms",
+              "field": "kubernetes.pod.uid",
+              "settings": {
+                "size": "3000",
+                "orderBy": "1",
+                "order": "desc",
+                "min_doc_count": "1"
+              }
+            },
+            {
               "id": "5",
               "type": "terms",
-              "field": "extracted_user_id",
+              "field": "kubernetes.pod.name",
               "settings": {
-                "size": "1000",
+                "size": "1",
+                "orderBy": "_term",
                 "order": "asc",
-                "orderBy": "_key",
                 "min_doc_count": "1"
               }
             },
@@ -506,72 +465,35 @@
               "type": "terms",
               "field": "kubernetes.namespace",
               "settings": {
-                "size": "100",
+                "size": "1",
+                "orderBy": "_term",
                 "order": "asc",
-                "orderBy": "_key",
                 "min_doc_count": "1"
               }
             },
             {
               "id": "7",
               "type": "terms",
-              "field": "kubernetes.pod.name",
+              "field": "labels.k8s_cluster_name",
               "settings": {
-                "size": "1000",
+                "size": "1",
+                "orderBy": "_term",
                 "order": "asc",
-                "orderBy": "_key",
-                "min_doc_count": "1"
-              }
-            },
-            {
-              "id": "8",
-              "type": "terms",
-              "field": "kubernetes.pod.uid",
-              "settings": {
-                "size": "1000",
-                "order": "asc",
-                "orderBy": "_key",
                 "min_doc_count": "1"
               }
             }
           ],
-          "timeField": "@timestamp"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene} AND @timestamp:[\"${__to:date:iso}||-5m\" TO \"${__to:date:iso}\"]",
-          "metrics": [
-            {
-              "id": "1",
-              "type": "count",
-              "settings": {}
-            }
-          ],
-          "bucketAggs": [
-            {
-              "id": "2",
-              "type": "terms",
-              "field": "kubernetes.pod.uid",
-              "settings": {
-                "size": "1000",
-                "order": "asc",
-                "orderBy": "_key",
-                "min_doc_count": "1"
-              }
-            }
-          ],
-          "timeField": "@timestamp"
+          "alias": ""
         }
       ],
-      "options": {
-        "showHeader": true
-      },
+      "description": "One row per user, parsed from the server pod name. First seen / last active are first and last observation in the range.",
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "align": "auto"
+          }
+        },
         "overrides": [
           {
             "matcher": {
@@ -581,150 +503,87 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "dateTimeAsIso"
+                "value": "dateTimeAsLocal"
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Last seen"
+              "options": "Last active"
             },
             "properties": [
               {
                 "id": "unit",
-                "value": "dateTimeAsIso"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Observed duration"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dtdurationms"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Peak CPU % of limit"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percentunit"
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-text"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "value": null,
-                      "color": "green"
-                    },
-                    {
-                      "value": 0.7,
-                      "color": "orange"
-                    },
-                    {
-                      "value": 0.85,
-                      "color": "red"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Peak memory % of limit"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percentunit"
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-text"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "value": null,
-                      "color": "green"
-                    },
-                    {
-                      "value": 0.7,
-                      "color": "orange"
-                    },
-                    {
-                      "value": 0.85,
-                      "color": "red"
-                    }
-                  ]
-                }
+                "value": "dateTimeAsLocal"
               }
             ]
           }
         ]
       },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
       "transformations": [
         {
-          "id": "joinByField",
+          "id": "extractFields",
           "options": {
-            "byField": "kubernetes.pod.uid",
-            "mode": "inner"
+            "source": "kubernetes.pod.name",
+            "format": "regexp",
+            "regExp": "^jupyter-(?<user>.+?)--(?<server>.+)$",
+            "replace": false,
+            "keepTime": false
           }
         },
         {
-          "id": "calculateField",
+          "id": "groupBy",
           "options": {
-            "mode": "binary",
-            "binary": {
-              "left": "Max @timestamp",
-              "operator": "-",
-              "right": "Min @timestamp"
+            "fields": {
+              "user": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "kubernetes.pod.uid": {
+                "aggregations": [
+                  "count"
+                ],
+                "operation": "aggregate"
+              },
+              "Min @timestamp": {
+                "aggregations": [
+                  "min"
+                ],
+                "operation": "aggregate"
+              },
+              "Max @timestamp": {
+                "aggregations": [
+                  "max"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "user": "Username",
+              "kubernetes.pod.uid (count)": "Servers",
+              "Min @timestamp (min)": "First seen",
+              "Max @timestamp (max)": "Last active"
             },
-            "alias": "Observed duration"
+            "indexByName": {
+              "user": 0,
+              "kubernetes.pod.uid (count)": 1,
+              "Min @timestamp (min)": 2,
+              "Max @timestamp (max)": 3
+            }
           }
         },
         {
@@ -733,133 +592,36 @@
             "fields": {},
             "sort": [
               {
-                "field": "Max @timestamp",
+                "field": "Last active",
                 "desc": true
               }
             ]
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "renameByName": {
-              "extracted_user_id": "User",
-              "kubernetes.namespace": "Namespace",
-              "kubernetes.pod.name": "Server",
-              "Min @timestamp": "First seen",
-              "Max @timestamp": "Last seen",
-              "Max kubernetes.pod.cpu.usage.limit.pct": "Peak CPU % of limit",
-              "Max kubernetes.pod.memory.usage.limit.pct": "Peak memory % of limit"
-            },
-            "excludeByName": {
-              "kubernetes.pod.uid": true,
-              "Count": true
-            },
-            "indexByName": {}
           }
         }
       ]
     },
     {
-      "id": 6,
+      "id": 8,
+      "title": "Q5 \u00b7 Daily active servers",
       "type": "timeseries",
-      "title": "Server pods seen per hour",
-      "description": "Distinct identifiers observed in each time bucket.",
       "gridPos": {
         "x": 0,
-        "y": 13,
-        "w": 12,
+        "y": 12,
+        "w": 24,
         "h": 8
       },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
+      "datasource": "mango",
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene}",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
           "metrics": [
             {
               "id": "1",
               "type": "cardinality",
-              "settings": {},
-              "field": "kubernetes.pod.uid"
-            }
-          ],
-          "bucketAggs": [
-            {
-              "id": "2",
-              "type": "date_histogram",
-              "field": "@timestamp",
-              "settings": {
-                "interval": "1h",
-                "min_doc_count": "0"
-              }
-            }
-          ],
-          "timeField": "@timestamp"
-        }
-      ],
-      "options": {
-        "legend": {
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 15,
-            "lineWidth": 2,
-            "showPoints": "never"
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 7,
-      "type": "timeseries",
-      "title": "Users seen per day",
-      "description": "Distinct identifiers observed in each time bucket.",
-      "gridPos": {
-        "x": 12,
-        "y": 13,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene}",
-          "metrics": [
-            {
-              "id": "1",
-              "type": "cardinality",
-              "settings": {},
-              "field": "extracted_user_id"
+              "field": "kubernetes.pod.name"
             }
           ],
           "bucketAggs": [
@@ -873,241 +635,349 @@
               }
             }
           ],
-          "timeField": "@timestamp"
-        }
-      ],
-      "options": {
-        "legend": {
-          "showLegend": false
+          "alias": "daily_active_servers"
         },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "purple"
-          },
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 65,
-            "lineWidth": 1,
-            "showPoints": "never"
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 8,
-      "type": "stat",
-      "title": "Distinct users · period",
-      "description": "Distinct identifiers across the selected dashboard period.",
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 6,
-        "h": 5
-      },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
-      "targets": [
         {
-          "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene}",
+          "refId": "B",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
           "metrics": [
             {
               "id": "1",
               "type": "cardinality",
-              "settings": {},
-              "field": "extracted_user_id"
-            }
-          ],
-          "bucketAggs": [],
-          "timeField": "@timestamp"
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "blue"
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 9,
-      "type": "stat",
-      "title": "Server pods observed · period",
-      "description": "Distinct identifiers across the selected dashboard period.",
-      "gridPos": {
-        "x": 0,
-        "y": 26,
-        "w": 6,
-        "h": 5
-      },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene}",
-          "metrics": [
-            {
-              "id": "1",
-              "type": "cardinality",
-              "settings": {},
               "field": "kubernetes.pod.uid"
-            }
-          ],
-          "bucketAggs": [],
-          "timeField": "@timestamp"
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "blue"
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 10,
-      "type": "table",
-      "title": "Usage by user",
-      "description": "Each pod UID is one session. Durations are observed spans within the selected period and may include gaps. Overlapping sessions contribute separately to server-hours. Up to 5,000 users and 1,000 sessions per user.",
-      "gridPos": {
-        "x": 6,
-        "y": 21,
-        "w": 18,
-        "h": 10
-      },
-      "datasource": {
-        "type": "elasticsearch",
-        "uid": "mang"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "elasticsearch",
-            "uid": "mang"
-          },
-          "query": "kubernetes.namespace:adak-* AND kubernetes.pod.name:jupyter-* AND kubernetes.node.name:gke-${node_prefix:raw}* AND _exists_:kubernetes.pod.uid AND (labels.k8s_cluster_name:${cluster:lucene}) AND kubernetes.namespace:${namespace:lucene} AND extracted_user_id:${user:lucene}",
-          "metrics": [
-            {
-              "id": "1",
-              "type": "min",
-              "settings": {},
-              "field": "@timestamp"
-            },
-            {
-              "id": "2",
-              "type": "max",
-              "settings": {},
-              "field": "@timestamp"
             }
           ],
           "bucketAggs": [
             {
-              "id": "3",
-              "type": "terms",
-              "field": "extracted_user_id",
+              "id": "2",
+              "type": "date_histogram",
+              "field": "@timestamp",
               "settings": {
-                "size": "5000",
-                "order": "asc",
-                "orderBy": "_key",
+                "interval": "1d",
+                "min_doc_count": "0"
+              }
+            }
+          ],
+          "alias": "total_server_pods"
+        }
+      ],
+      "description": "Unique server names and server pod UIDs seen per day. This is a proxy for daily active users until a user_name field exists at index time.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 9,
+      "title": "Q3 \u00b7 Top users by session time",
+      "type": "barchart",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "max",
+              "field": "@timestamp"
+            },
+            {
+              "id": "3",
+              "type": "min",
+              "field": "@timestamp"
+            },
+            {
+              "id": "4",
+              "type": "avg",
+              "field": "k8s.pod.cpu.usage"
+            },
+            {
+              "id": "8",
+              "type": "avg",
+              "field": "k8s.pod.memory.working_set"
+            },
+            {
+              "id": "9",
+              "type": "max",
+              "field": "k8s.container.restarts"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "kubernetes.pod.uid",
+              "settings": {
+                "size": "3000",
+                "orderBy": "1",
+                "order": "desc",
                 "min_doc_count": "1"
               }
             },
             {
-              "id": "4",
+              "id": "5",
               "type": "terms",
-              "field": "kubernetes.pod.uid",
+              "field": "kubernetes.pod.name",
               "settings": {
-                "size": "1000",
+                "size": "1",
+                "orderBy": "_term",
                 "order": "asc",
-                "orderBy": "_key",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "6",
+              "type": "terms",
+              "field": "kubernetes.namespace",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "7",
+              "type": "terms",
+              "field": "labels.k8s_cluster_name",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
                 "min_doc_count": "1"
               }
             }
           ],
-          "timeField": "@timestamp"
+          "alias": ""
         }
       ],
-      "options": {
-        "showHeader": true
-      },
+      "description": "Top 15 users by summed observed span of their server pods in the range.",
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "unit": "dtdurationms",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false
+        },
+        "xTickLabelSpacing": 0
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "kubernetes.pod.name",
+            "format": "regexp",
+            "regExp": "^jupyter-(?<user>.+?)--(?<server>.+)$",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "binary": {
+              "left": "Max @timestamp",
+              "operator": "-",
+              "right": "Min @timestamp"
+            },
+            "alias": "span",
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "user": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "span": {
+                "aggregations": [
+                  "sum"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "span (sum)",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 15
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "user": "User",
+              "span (sum)": "Session time"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Q12 \u00b7 Session leaderboard",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "max",
+              "field": "@timestamp"
+            },
+            {
+              "id": "3",
+              "type": "min",
+              "field": "@timestamp"
+            },
+            {
+              "id": "4",
+              "type": "avg",
+              "field": "k8s.pod.cpu.usage"
+            },
+            {
+              "id": "8",
+              "type": "avg",
+              "field": "k8s.pod.memory.working_set"
+            },
+            {
+              "id": "9",
+              "type": "max",
+              "field": "k8s.container.restarts"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "kubernetes.pod.uid",
+              "settings": {
+                "size": "3000",
+                "orderBy": "1",
+                "order": "desc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "5",
+              "type": "terms",
+              "field": "kubernetes.pod.name",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "6",
+              "type": "terms",
+              "field": "kubernetes.namespace",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "7",
+              "type": "terms",
+              "field": "labels.k8s_cluster_name",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            }
+          ],
+          "alias": ""
+        }
+      ],
+      "description": "Per user: server pods (sessions), summed observed time, average CPU and memory, and container restarts (OOM proxy).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "align": "auto"
+          }
+        },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Avg observed duration"
+              "options": "Total session time"
             },
             "properties": [
               {
@@ -1119,22 +989,63 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Total server-hours"
+              "options": "Avg memory"
             },
             "properties": [
               {
                 "id": "unit",
-                "value": "suffix: h"
+                "value": "bytes"
               },
               {
                 "id": "decimals",
-                "value": 1
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Avg CPU"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last active"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
               }
             ]
           }
         ]
       },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
       "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "kubernetes.pod.name",
+            "format": "regexp",
+            "regExp": "^jupyter-(?<user>.+?)--(?<server>.+)$",
+            "replace": false,
+            "keepTime": false
+          }
+        },
         {
           "id": "calculateField",
           "options": {
@@ -1144,43 +1055,79 @@
               "operator": "-",
               "right": "Min @timestamp"
             },
-            "alias": "Observed duration"
+            "alias": "span",
+            "replaceFields": false
           }
         },
         {
           "id": "groupBy",
           "options": {
             "fields": {
-              "extracted_user_id": {
-                "operation": "groupby",
-                "aggregations": []
+              "user": {
+                "aggregations": [],
+                "operation": "groupby"
               },
               "kubernetes.pod.uid": {
-                "operation": "aggregate",
                 "aggregations": [
                   "count"
-                ]
+                ],
+                "operation": "aggregate"
               },
-              "Observed duration": {
-                "operation": "aggregate",
+              "span": {
                 "aggregations": [
-                  "mean",
                   "sum"
-                ]
+                ],
+                "operation": "aggregate"
+              },
+              "Average k8s.pod.cpu.usage": {
+                "aggregations": [
+                  "mean"
+                ],
+                "operation": "aggregate"
+              },
+              "Average k8s.pod.memory.working_set": {
+                "aggregations": [
+                  "mean"
+                ],
+                "operation": "aggregate"
+              },
+              "Max k8s.container.restarts": {
+                "aggregations": [
+                  "sum"
+                ],
+                "operation": "aggregate"
+              },
+              "Max @timestamp": {
+                "aggregations": [
+                  "max"
+                ],
+                "operation": "aggregate"
               }
             }
           }
         },
         {
-          "id": "calculateField",
+          "id": "organize",
           "options": {
-            "mode": "binary",
-            "binary": {
-              "left": "Observed duration (sum)",
-              "operator": "/",
-              "right": "3600000"
+            "excludeByName": {},
+            "renameByName": {
+              "user": "Username",
+              "kubernetes.pod.uid (count)": "Total sessions",
+              "span (sum)": "Total session time",
+              "Average k8s.pod.cpu.usage (mean)": "Avg CPU",
+              "Average k8s.pod.memory.working_set (mean)": "Avg memory",
+              "Max k8s.container.restarts (sum)": "Restarts",
+              "Max @timestamp (max)": "Last active"
             },
-            "alias": "Total server-hours"
+            "indexByName": {
+              "user": 0,
+              "kubernetes.pod.uid (count)": 1,
+              "span (sum)": 2,
+              "Average k8s.pod.cpu.usage (mean)": 3,
+              "Average k8s.pod.memory.working_set (mean)": 4,
+              "Max k8s.container.restarts (sum)": 5,
+              "Max @timestamp (max)": 6
+            }
           }
         },
         {
@@ -1189,24 +1136,1218 @@
             "fields": {},
             "sort": [
               {
-                "field": "Total server-hours",
+                "field": "Total session time",
                 "desc": true
               }
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Extra \u00b7 Servers, executors and cronjob pods over time",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "cardinality",
+              "field": "kubernetes.pod.uid"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "date_histogram",
+              "field": "@timestamp",
+              "settings": {
+                "interval": "auto",
+                "min_doc_count": "0"
+              }
+            }
+          ],
+          "alias": "Servers"
+        },
+        {
+          "refId": "B",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:${user:raw}-*exec-* AND NOT kubernetes.pod.name:jupyter-*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "cardinality",
+              "field": "kubernetes.pod.uid"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "date_histogram",
+              "field": "@timestamp",
+              "settings": {
+                "interval": "auto",
+                "min_doc_count": "0"
+              }
+            }
+          ],
+          "alias": "Executors"
+        },
+        {
+          "refId": "C",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}-mlrun-*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "cardinality",
+              "field": "kubernetes.pod.uid"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "date_histogram",
+              "field": "@timestamp",
+              "settings": {
+                "interval": "auto",
+                "min_doc_count": "0"
+              }
+            }
+          ],
+          "alias": "CronJob pods"
+        }
+      ],
+      "description": "Distinct pod UIDs observed per interval.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 12,
+      "title": "Extra \u00b7 Servers per cluster over time",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "cardinality",
+              "field": "kubernetes.pod.uid"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "labels.k8s_cluster_name",
+              "settings": {
+                "size": "20",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "3",
+              "type": "date_histogram",
+              "field": "@timestamp",
+              "settings": {
+                "interval": "auto",
+                "min_doc_count": "0"
+              }
+            }
+          ],
+          "alias": ""
+        }
+      ],
+      "description": "One line per cluster.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 13,
+      "title": "Extra \u00b7 Long-running servers (24h orange, 72h red)",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "max",
+              "field": "@timestamp"
+            },
+            {
+              "id": "3",
+              "type": "min",
+              "field": "@timestamp"
+            },
+            {
+              "id": "4",
+              "type": "avg",
+              "field": "k8s.pod.cpu.usage"
+            },
+            {
+              "id": "8",
+              "type": "avg",
+              "field": "k8s.pod.memory.working_set"
+            },
+            {
+              "id": "9",
+              "type": "max",
+              "field": "k8s.container.restarts"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "kubernetes.pod.uid",
+              "settings": {
+                "size": "3000",
+                "orderBy": "1",
+                "order": "desc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "5",
+              "type": "terms",
+              "field": "kubernetes.pod.name",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "6",
+              "type": "terms",
+              "field": "kubernetes.namespace",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "7",
+              "type": "terms",
+              "field": "labels.k8s_cluster_name",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            }
+          ],
+          "alias": ""
+        }
+      ],
+      "description": "Observed span per server pod. Long spans with low CPU are candidates for idle cleanup.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Observed span"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurationms"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 86400000
+                    },
+                    {
+                      "color": "red",
+                      "value": 259200000
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Avg memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Avg CPU"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "kubernetes.pod.name",
+            "format": "regexp",
+            "regExp": "^jupyter-(?<user>.+?)--(?<server>.+)$",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "binary": {
+              "left": "Max @timestamp",
+              "operator": "-",
+              "right": "Min @timestamp"
+            },
+            "alias": "Observed span",
+            "replaceFields": false
           }
         },
         {
           "id": "organize",
           "options": {
-            "renameByName": {
-              "extracted_user_id": "User",
-              "kubernetes.pod.uid (count)": "Sessions",
-              "Observed duration (mean)": "Avg observed duration"
-            },
             "excludeByName": {
-              "Observed duration (sum)": true
+              "Max k8s.container.restarts": true
             },
-            "indexByName": {}
+            "renameByName": {
+              "user": "User",
+              "server": "Server",
+              "kubernetes.namespace": "Namespace",
+              "labels.k8s_cluster_name": "Cluster",
+              "Min @timestamp": "First seen",
+              "Max @timestamp": "Last seen",
+              "Average k8s.pod.cpu.usage": "Avg CPU",
+              "Average k8s.pod.memory.working_set": "Avg memory",
+              "kubernetes.pod.name": "Pod",
+              "kubernetes.pod.uid": "Pod UID"
+            },
+            "indexByName": {
+              "user": 0,
+              "labels.k8s_cluster_name": 1,
+              "kubernetes.namespace": 2,
+              "server": 3,
+              "Min @timestamp": 4,
+              "Max @timestamp": 5,
+              "Observed span": 6,
+              "Average k8s.pod.cpu.usage": 7,
+              "Average k8s.pod.memory.working_set": 8
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Observed span",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Extra \u00b7 Executor history (1h orange, 3h red)",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:${user:raw}-*exec-* AND NOT kubernetes.pod.name:jupyter-*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "max",
+              "field": "@timestamp"
+            },
+            {
+              "id": "3",
+              "type": "min",
+              "field": "@timestamp"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "kubernetes.pod.uid",
+              "settings": {
+                "size": "3000",
+                "orderBy": "1",
+                "order": "desc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "5",
+              "type": "terms",
+              "field": "kubernetes.pod.name",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "6",
+              "type": "terms",
+              "field": "kubernetes.namespace",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "7",
+              "type": "terms",
+              "field": "labels.k8s_cluster_name",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            }
+          ],
+          "alias": ""
+        }
+      ],
+      "description": "Executor user parsing assumes the first segment of the pod name is the username.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Observed span"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurationms"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 3600000
+                    },
+                    {
+                      "color": "red",
+                      "value": 10800000
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "kubernetes.pod.name",
+            "format": "regexp",
+            "regExp": "^(?<user>.+?)-.*exec-.*$",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "binary": {
+              "left": "Max @timestamp",
+              "operator": "-",
+              "right": "Min @timestamp"
+            },
+            "alias": "Observed span",
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "user": "User",
+              "kubernetes.namespace": "Namespace",
+              "labels.k8s_cluster_name": "Cluster",
+              "Min @timestamp": "First seen",
+              "Max @timestamp": "Last seen",
+              "kubernetes.pod.name": "Pod",
+              "kubernetes.pod.uid": "Pod UID"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Observed span",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "Extra \u00b7 CronJob pod history (scheduled compute)",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 47,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}-mlrun-*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "max",
+              "field": "@timestamp"
+            },
+            {
+              "id": "3",
+              "type": "min",
+              "field": "@timestamp"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "kubernetes.pod.uid",
+              "settings": {
+                "size": "3000",
+                "orderBy": "1",
+                "order": "desc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "5",
+              "type": "terms",
+              "field": "kubernetes.pod.name",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "6",
+              "type": "terms",
+              "field": "kubernetes.namespace",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "7",
+              "type": "terms",
+              "field": "labels.k8s_cluster_name",
+              "settings": {
+                "size": "1",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            }
+          ],
+          "alias": ""
+        }
+      ],
+      "description": "Reported separately from session time.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Observed span"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurationms"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 86400000
+                    },
+                    {
+                      "color": "red",
+                      "value": 259200000
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "kubernetes.pod.name",
+            "format": "regexp",
+            "regExp": "^jupyter-(?<user>.+?)-mlrun-.+$",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "binary": {
+              "left": "Max @timestamp",
+              "operator": "-",
+              "right": "Min @timestamp"
+            },
+            "alias": "Observed span",
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "user": "User",
+              "kubernetes.namespace": "Namespace",
+              "labels.k8s_cluster_name": "Cluster",
+              "Min @timestamp": "First seen",
+              "Max @timestamp": "Last seen",
+              "kubernetes.pod.name": "Pod",
+              "kubernetes.pod.uid": "Pod UID"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Observed span",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Extra \u00b7 Cluster summary",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun*",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "cardinality",
+              "field": "kubernetes.pod.uid"
+            },
+            {
+              "id": "3",
+              "type": "cardinality",
+              "field": "kubernetes.pod.name"
+            },
+            {
+              "id": "4",
+              "type": "avg",
+              "field": "k8s.pod.cpu.usage"
+            },
+            {
+              "id": "5",
+              "type": "avg",
+              "field": "k8s.pod.memory.working_set"
+            },
+            {
+              "id": "6",
+              "type": "max",
+              "field": "@timestamp"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "labels.k8s_cluster_name",
+              "settings": {
+                "size": "100",
+                "orderBy": "1",
+                "order": "desc",
+                "min_doc_count": "1"
+              }
+            }
+          ],
+          "alias": ""
+        }
+      ],
+      "description": "One row per cluster.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Avg memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Avg CPU"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "labels.k8s_cluster_name": "Cluster",
+              "Unique Count kubernetes.pod.uid": "Server UIDs",
+              "Unique Count kubernetes.pod.name": "Server names",
+              "Average k8s.pod.cpu.usage": "Avg CPU",
+              "Average k8s.pod.memory.working_set": "Avg memory",
+              "Max @timestamp": "Last seen"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Server UIDs",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "title": "Extra \u00b7 Top 10 servers by avg CPU",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun* AND _exists_:k8s.pod.cpu.usage",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "avg",
+              "field": "k8s.pod.cpu.usage"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "kubernetes.pod.name",
+              "settings": {
+                "size": "10",
+                "orderBy": "1",
+                "order": "desc",
+                "min_doc_count": "1"
+              }
+            }
+          ],
+          "alias": ""
+        }
+      ],
+      "description": "Range mean by pod name.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "none",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "values": false,
+          "fields": "",
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "rowsToFields",
+          "options": {
+            "mappings": [
+              {
+                "fieldName": "kubernetes.pod.name",
+                "handlerKey": "field.name"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "title": "Extra \u00b7 Top 10 servers by avg memory",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 12,
+        "y": 63,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": "mango",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "labels.k8s_cluster_name:${cluster:lucene} AND kubernetes.namespace:${namespace:lucene} AND _exists_:kubernetes.pod.uid AND kubernetes.pod.name:jupyter-${user:raw}--* AND NOT kubernetes.pod.name:*mlrun* AND _exists_:k8s.pod.memory.working_set",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "avg",
+              "field": "k8s.pod.memory.working_set"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "kubernetes.pod.name",
+              "settings": {
+                "size": "10",
+                "orderBy": "1",
+                "order": "desc",
+                "min_doc_count": "1"
+              }
+            }
+          ],
+          "alias": ""
+        }
+      ],
+      "description": "Range mean by pod name.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "bytes",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "values": false,
+          "fields": "",
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "rowsToFields",
+          "options": {
+            "mappings": [
+              {
+                "fieldName": "kubernetes.pod.name",
+                "handlerKey": "field.name"
+              }
+            ]
           }
         }
       ]
